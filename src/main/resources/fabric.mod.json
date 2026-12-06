@@ -1,0 +1,31 @@
+{
+    "schemaVersion": 1,
+    "id": "dejavuthischunk",
+    "version": "${version}",
+    "name": "DejaVuThisChunk",
+    "description": "Retrogen library: places features and structures added by mods into chunks that were generated before those mods were installed.",
+    "authors": [
+        "DejaVuThisChunk contributors"
+    ],
+    "license": "MIT",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "dev.dejavuthischunk.impl.DejaVuThisChunkMod"
+        ]
+    },
+    "mixins": [
+        "dejavuthischunk.mixins.json"
+    ],
+    "depends": {
+        "fabricloader": ">=${loader_version}",
+        "minecraft": "~26.3",
+        "java": ">=25",
+        "fabric-api": "*"
+    },
+    "custom": {
+        "modmenu": {
+            "badges": ["library"]
+        }
+    }
+}

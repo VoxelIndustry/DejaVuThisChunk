@@ -1,0 +1,8 @@
+# The POSIX start script must keep LF line endings.
+/gradlew        text eol=lf
+
+# Windows scripts use CRLF.
+*.bat           text eol=crlf
+
+# Never touch the wrapper jar.
+*.jar           binary

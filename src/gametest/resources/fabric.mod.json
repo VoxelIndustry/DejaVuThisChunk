@@ -1,0 +1,18 @@
+{
+    "schemaVersion": 1,
+    "id": "dejavuthischunk-gametest",
+    "version": "1.0.0",
+    "name": "DejaVuThisChunk game tests",
+    "environment": "*",
+    "entrypoints": {
+        "dejavuthischunk": [
+            "dev.dejavuthischunk.gametest.TestTargets"
+        ],
+        "fabric-gametest": [
+            "dev.dejavuthischunk.gametest.RetrogenGameTests"
+        ]
+    },
+    "depends": {
+        "dejavuthischunk": "*"
+    }
+}
