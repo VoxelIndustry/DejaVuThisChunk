@@ -1,0 +1,103 @@
+name: Release pull request
+
+# Keeps one open pull request from main to release. New commits on main land in it automatically
+# because main is its head branch. The version is incremented once, when the pull request is opened.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to increment when a new release pull request is opened
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pull-request
+  cancel-in-progress: false
+
+env:
+  RELEASE_BRANCH: release
+  APPROVER: ${{ vars.RELEASE_APPROVER || 'Ourten' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Ensure the release branch exists
+        run: |
+          if ! git ls-remote --exit-code --heads origin "$RELEASE_BRANCH" > /dev/null; then
+            root=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+            git push origin "$root:refs/heads/$RELEASE_BRANCH"
+          fi
+          git fetch origin "$RELEASE_BRANCH"
+
+      - name: Look for unreleased changes
+        id: state
+        run: |
+          # Compares content rather than history, so squash merges into release are handled too.
+          if git diff --quiet "origin/$RELEASE_BRANCH" HEAD; then
+            echo "main has nothing that is not already on $RELEASE_BRANCH."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          pr=$(gh pr list --base "$RELEASE_BRANCH" --head main --state open --json number --jq '.[0].number // ""')
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+
+      - name: Increment the version
+        if: steps.state.outputs.changed == 'true' && steps.state.outputs.pr == ''
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          current=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::mod_version '$current' in gradle.properties is not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v$current" > /dev/null; then
+            echo "v$current has not been released yet, so this release uses it as is."
+            exit 0
+          fi
+          IFS=. read -r major minor patch <<< "$current"
+          case "$BUMP" in
+            major) next="$((major + 1)).0.0" ;;
+            minor) next="$major.$((minor + 1)).0" ;;
+            *) next="$major.$minor.$((patch + 1))" ;;
+          esac
+          sed -i "s/^mod_version=.*/mod_version=$next/" gradle.properties
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Bump version to $next"
+          git push origin HEAD:main
+
+      - name: Open or update the release pull request
+        if: steps.state.outputs.changed == 'true'
+        env:
+          PR: ${{ steps.state.outputs.pr }}
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          {
+            echo "Merging publishes **v$version** to GitHub Releases. Publishing only happens if @$APPROVER approved the latest commit of this pull request."
+            echo
+            echo "### Changes"
+            git log --no-merges --format='- %s (%h)' "origin/$RELEASE_BRANCH..HEAD"
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$PR" ]; then
+            gh pr edit "$PR" --title "Release v$version" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "$RELEASE_BRANCH" --head main --title "Release v$version" \
+              --body-file "$RUNNER_TEMP/body.md" --reviewer "$APPROVER"
+          fi
