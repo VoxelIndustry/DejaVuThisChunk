@@ -6,6 +6,9 @@ each registers its own *targets*, and every chunk keeps a per-target ledger so n
 
 ## Using it from your mod
 
+> Using an AI coding agent? Point it at [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md): a
+> step-by-step guide for inventorying a mod's worldgen and wiring it to this library.
+
 ```groovy
 dependencies {
     implementation "dev.dejavuthischunk:dejavuthischunk:0.1.0"
@@ -127,3 +130,22 @@ Commands (permission level 2): `/dejavuthischunk status | pause | resume | reche
 
 JDK 25. `./gradlew build` produces the jar, sources and javadoc. `./gradlew runGameTest` boots a headless
 26.3 server and runs the game tests in `src/gametest`.
+
+## Releasing
+
+Two workflows in `.github/workflows`:
+
+- **`release-pr.yml`** (every push to `main`): when `main` differs from `release`, keeps one pull request
+  `main -> release` open. New commits on `main` show up in it automatically. When it opens a new pull request
+  it increments `mod_version` in `gradle.properties` (patch by default; run it manually from the Actions tab to
+  pick `minor` or `major`) and commits that to `main`. A version that has no `v<version>` tag yet is
+  released as is instead of being skipped. It creates the `release` branch from the first commit if missing.
+- **`publish-release.yml`** (every push to `release`): if the push is the merge of that pull request and
+  the approver's latest review on its final commit is an approval, it builds, runs the game tests and
+  publishes the jars as GitHub release `v<version>`. Otherwise it publishes nothing.
+
+The approver is `@Ourten`, or the `RELEASE_APPROVER` repository variable if set. GitHub only enforces
+branch protection on private repositories with a paid plan, so on the free plan merging is not blocked by
+GitHub itself; the approval check happens in the publish workflow. With a paid plan or a public repository,
+also add a ruleset on `release` requiring one approving review. The bot commits to `main`, so `main` must
+not block pushes from GitHub Actions.
