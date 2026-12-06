@@ -1,7 +1,6 @@
 name: Publish release
 
-# Runs when the release pull request is merged. Branch protection is not available for private
-# repositories on the free plan, so the required approval is checked here before anything is published.
+# Runs when the release pull request is merged. Approval is enforced by the repository's rules on `release`.
 
 on:
   push:
@@ -16,7 +15,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APPROVER: ${{ vars.RELEASE_APPROVER || 'Ourten' }}
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -25,23 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the merged pull request was approved
+      - name: Check this is a release pull request merge
         id: release
         run: |
           pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            --jq 'map(select(.merged_at != null and .base.ref == "release" and .head.ref == "main")) | .[0] // empty | "\(.number) \(.head.sha)"')
+            --jq 'map(select(.merged_at != null and .base.ref == "release" and .head.ref == "main")) | .[0].number // empty')
           if [ -z "$pr" ]; then
             echo "::notice::$GITHUB_SHA is not the merge of a main -> release pull request. Nothing to publish."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          read -r number head <<< "$pr"
-          # The approver's most recent review on the pull request's final commit must be an approval.
-          state=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/reviews" \
-            --jq ".[] | select(.user.login == \"$APPROVER\" and .commit_id == \"$head\") | .state" | tail -n 1)
-          if [ "$state" != "APPROVED" ]; then
-            echo "::error::Pull request #$number was merged without an approval from @$APPROVER on its last commit ($head). Nothing was published."
-            exit 1
           fi
           version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then

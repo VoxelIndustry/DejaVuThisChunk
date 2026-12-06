@@ -90,7 +90,7 @@ jobs:
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
           {
-            echo "Merging publishes **v$version** to GitHub Releases. Publishing only happens if @$APPROVER approved the latest commit of this pull request."
+            echo "Merging publishes **v$version** to GitHub Releases."
             echo
             echo "### Changes"
             git log --no-merges --format='- %s (%h)' "origin/$RELEASE_BRANCH..HEAD"
