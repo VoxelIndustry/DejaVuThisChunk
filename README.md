@@ -140,12 +140,10 @@ Two workflows in `.github/workflows`:
   it increments `mod_version` in `gradle.properties` (patch by default; run it manually from the Actions tab to
   pick `minor` or `major`) and commits that to `main`. A version that has no `v<version>` tag yet is
   released as is instead of being skipped. It creates the `release` branch from the first commit if missing.
-- **`publish-release.yml`** (every push to `release`): if the push is the merge of that pull request and
-  the approver's latest review on its final commit is an approval, it builds, runs the game tests and
-  publishes the jars as GitHub release `v<version>`. Otherwise it publishes nothing.
+- **`publish-release.yml`** (every push to `release`): if the push is the merge of that pull request, it
+  builds, runs the game tests and publishes the jars as GitHub release `v<version>`. Otherwise it publishes
+  nothing.
 
-The approver is `@Ourten`, or the `RELEASE_APPROVER` repository variable if set. GitHub only enforces
-branch protection on private repositories with a paid plan, so on the free plan merging is not blocked by
-GitHub itself; the approval check happens in the publish workflow. With a paid plan or a public repository,
-also add a ruleset on `release` requiring one approving review. The bot commits to `main`, so `main` must
-not block pushes from GitHub Actions.
+The workflows do not check approvals: require an approving review with a ruleset on `release` in the
+repository settings. The release pull request requests a review from `@Ourten`, or the `RELEASE_APPROVER`
+repository variable if set. The bot commits to `main`, so `main` must not block pushes from GitHub Actions.
